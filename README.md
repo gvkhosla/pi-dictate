@@ -3,7 +3,7 @@
 **Talk to Pi. Keep your audio on your Mac.**
 
 A small, local speech-to-text extension for [Pi](https://pi.dev).
-Run `/talk`, speak, press **Enter**. Your words appear in the prompt for review—not automatically sent.
+Press **Ctrl+Alt+T** (Control+Option+T on Mac), speak, press **Enter**. `/talk` works too. Your words appear in the prompt for review—not automatically sent.
 
 ```text
 ● Recording  ▁▂▃▆█▅▃▂▁▁▂▃  0:12  Enter transcribe · Esc cancel · local
@@ -66,7 +66,7 @@ installation directly; invoking it is your consent. It does not show Pi's confir
 
 | Action | Result |
 | --- | --- |
-| `/talk` then Enter | Offer setup if needed, then start recording |
+| Ctrl+Alt+T (Control+Option+T on Mac), or `/talk` then Enter | Offer setup if needed, then start recording |
 | Enter while recording | Stop and transcribe into the prompt |
 | Enter after reviewing | Send the prompt normally |
 | Esc | Cancel recording or transcription |
@@ -76,7 +76,9 @@ installation directly; invoking it is your consent. It does not show Pi's confir
 | `/talk cancel` | Cancel programmatically; Esc is the keyboard path |
 
 Typing while recording or transcribing is preserved. Extra Enter presses during transcription
-are consumed, not queued as a send. Recording stops automatically after two minutes.
+are consumed, not queued as a send. Repeated Ctrl+Alt+T presses during setup, recording, or
+transcription are ignored. The shortcut works inside Pi, not system-wide.
+Recording stops automatically after two minutes.
 
 A compact live level history and timer sit above the editor, using your Pi theme.
 A **quiet mic** warning appears after three seconds of very low input; a **clipping** warning
@@ -161,7 +163,7 @@ There is no cloud fallback.
 
 - No API key, audio upload, or telemetry in this extension.
 - Network access is limited to explicit setup: installing dependencies and downloading the model after your confirmation (or running the standalone setup script). Recording and transcription stay offline.
-- The microphone opens only when you run `/talk`, and closes before transcription.
+- The microphone opens only when you press Ctrl+Alt+T or run `/talk`, and closes before transcription.
 - Up to two minutes of PCM audio are buffered in memory.
 - Inference uses a private temporary directory, removed on success, failure, cancellation, or normal shutdown.
   A forced process/OS kill can leave temporary files in the OS temp directory.

@@ -43,7 +43,11 @@ def run(width, onboarding=False):
             drain(0.5)
             assert b"Vocabulary enabled" in output
             assert "● Recording".encode() not in output
-            os.write(master, b"/talk\r")  # Submit the command to start recording.
+            if onboarding:
+                os.write(master, b"/talk\r")  # Keep command coverage for first-run setup.
+            else:
+                os.write(master, b"Existing draft:")
+                os.write(master, b"\x1b\x14")  # Ctrl+Alt+T starts without submitting the draft.
             if onboarding:
                 drain(0.5)
                 assert b"Set up local dictation?" in output
@@ -57,7 +61,9 @@ def run(width, onboarding=False):
                 drain(0.2)
                 os.write(master, b"\r")  # Extra Enter during setup must not submit.
             drain(1.2)
-            os.write(master, b"Existing draft:")  # Preserve edits made while recording.
+            if onboarding:
+                os.write(master, b"Existing draft:")  # Preserve edits made while recording.
+            os.write(master, b"\x1b\x14")  # Repeating the shortcut must not stop or restart.
             drain(0.2)
             os.write(master, b"\r")  # Enter transcribes, never submits the draft.
             drain(0.2)
@@ -83,7 +89,7 @@ def run(width, onboarding=False):
             for expected in ["Recording", "Transcribing", "Existing draft: Synthetic dictation", "inserted."]:
                 assert expected in text, f"{width} cols missing {expected}; see .scratch/tui-{width}.ansi"
             assert "Failed to load extension" not in text, text
-            print(f"PASS: real Pi TUI at {width} columns — {'first-run setup, ' if onboarding else ''} /talk, Enter-to-transcribe, insert, cancel")
+            print(f"PASS: real Pi TUI at {width} columns — {'first-run setup, ' if onboarding else ''} /talk, Ctrl+Alt+T, Enter-to-transcribe, insert, cancel")
         finally:
             if process.poll() is None:
                 os.killpg(process.pid, signal.SIGTERM)

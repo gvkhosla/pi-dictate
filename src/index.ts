@@ -191,6 +191,11 @@ export function installDictation(pi: ExtensionAPI, dependencies: Dependencies): 
     await preparation.done;
   };
 
+  pi.registerShortcut("ctrl+alt+t", {
+    description: "Start local dictation; Enter transcribes, Esc cancels",
+    handler: start,
+  });
+
   pi.registerCommand("talk", {
     description: "Start local dictation; Enter transcribes into your prompt, Esc cancels",
     handler: async (args, ctx) => {

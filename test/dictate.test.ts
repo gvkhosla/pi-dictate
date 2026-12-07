@@ -12,6 +12,7 @@ const tick = () => delay(0);
 
 function harness(options: { transcribe?: Dependencies["transcribe"]; mode?: string; failConfig?: boolean; setup?: Dependencies["setup"]; vocabulary?: string } = {}) {
   let command: (args: string, ctx: ExtensionContext) => Promise<void>;
+  let shortcut: (ctx: ExtensionContext) => Promise<void>;
   let shutdown: () => Promise<void>;
   let input: ((data: string) => unknown) | undefined;
   let editor = "existing draft";
@@ -50,7 +51,10 @@ function harness(options: { transcribe?: Dependencies["transcribe"]; mode?: stri
     },
   } as unknown as ExtensionContext;
   installDictation({
-    registerShortcut: () => assert.fail("Dictation must not register a keyboard shortcut"),
+    registerShortcut: (key: string, value: { handler: typeof shortcut }) => {
+      assert.equal(key, "ctrl+alt+t");
+      shortcut = value.handler;
+    },
     registerCommand: (name: string, value: { handler: typeof command }) => { assert.equal(name, "talk"); command = value.handler; },
     on: (event: string, handler: typeof shutdown) => { assert.equal(event, "session_shutdown"); shutdown = handler; },
   } as unknown as ExtensionAPI, dependencies);
@@ -58,6 +62,7 @@ function harness(options: { transcribe?: Dependencies["transcribe"]; mode?: stri
     // Simulate /talk when idle and Enter while recording or transcribing.
     toggle: async () => { if (input) input("\r"); else await command("", ctx); },
     command: (s: string) => command(s, ctx),
+    shortcut: () => shortcut(ctx),
     shutdown: () => shutdown(), input: (s: string) => input?.(s),
     draft: (s: string) => { editor = s; },
     get editor() { return editor; }, get widget() { return widget; },
@@ -107,6 +112,34 @@ test("/talk starts exactly one capture and Enter appends the current draft", asy
     assert.equal(h.editor, "edited while transcribing new words");
     assert.equal(h.widget, undefined);
     assert.equal(h.listening, false);
+  } finally { deferred.resolve("done"); await h.shutdown(); }
+});
+
+test("Ctrl+Alt+T preserves the draft and cannot start duplicate capture or inference", async () => {
+  const deferred = Promise.withResolvers<string>();
+  const h = harness({ transcribe: () => deferred.promise });
+  try {
+    assert.equal(h.records, 0); // Registration never opens the microphone.
+    await h.shortcut();
+    assert.equal(h.records, 1);
+    assert.equal(h.editor, "existing draft");
+    await h.shortcut();
+    assert.equal(h.records, 1);
+    assert.equal(h.transcriptions, 0);
+    assert.deepEqual(h.input("\r"), { consume: true });
+    await tick();
+    await h.shortcut();
+    assert.equal(h.records, 1);
+    assert.equal(h.transcriptions, 1);
+    deferred.resolve("new words");
+    await tick();
+    assert.equal(h.editor, "existing draft new words");
+    await h.shortcut();
+    assert.equal(h.records, 2);
+    assert.deepEqual(h.input("\u001b"), { consume: true });
+    await tick();
+    assert.equal(h.editor, "existing draft new words");
+    assert.equal(h.widget, undefined);
   } finally { deferred.resolve("done"); await h.shutdown(); }
 });
 
@@ -234,8 +267,9 @@ test("first-run setup is single-flight and only records after successful prepara
   const ready = Promise.withResolvers<typeof config | undefined>();
   let setups = 0;
   const h = harness({ failConfig: true, setup: async () => { setups++; return ready.promise; } });
-  const starting = h.command("");
+  const starting = h.shortcut();
   await tick();
+  await h.shortcut();
   await h.command("");
   assert.equal(setups, 1);
   assert.equal(h.records, 0);
@@ -317,7 +351,7 @@ test("vocabulary cannot change an in-flight dictation", async () => {
 
 test("noninteractive mode, missing model, and status never open the microphone", async () => {
   const rpc = harness({ mode: "rpc" });
-  await rpc.toggle(); assert.equal(rpc.records, 0);
+  await rpc.shortcut(); assert.equal(rpc.records, 0);
   assert.match(rpc.notices[0], /interactive/);
   const missing = harness({ failConfig: true });
   await missing.toggle(); assert.equal(missing.records, 0);
